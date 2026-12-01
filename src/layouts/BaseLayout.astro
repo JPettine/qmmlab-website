@@ -44,7 +44,7 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
       src="/images/QMMLab_Banner.png"
       alt="QMM Lab banner"
       width="13575"
-      height="1984"
+      height="1000"
     />
 
     <header class="site-header" aria-label="QMM Lab site header">
@@ -57,7 +57,8 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
           height="158"
         />
       </a>
-      <nav class="site-nav" aria-label="Main navigation">
+      <button class="site-nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" hidden>Menu</button>
+      <nav class="site-nav" id="site-nav" aria-label="Main navigation">
         {navItems.map((item) => (
           item.children ? (
             <div class="nav-menu">
@@ -93,11 +94,22 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
 </html>
 
 <script>
+  const navToggle = document.querySelector<HTMLButtonElement>('.site-nav-toggle');
+  if (navToggle) {
+    navToggle.hidden = false;
+    navToggle.addEventListener('click', () => {
+      const isExpanded = navToggle.getAttribute('aria-expanded') === 'true';
+      navToggle.setAttribute('aria-expanded', String(!isExpanded));
+    });
+  }
+
   const carousels = document.querySelectorAll<HTMLElement>('[data-highlight-carousel]');
 
   carousels.forEach((carousel) => {
     const track = carousel.querySelector<HTMLElement>('.highlight-track');
+    const slides = carousel.querySelectorAll<HTMLElement>('.highlight-slide');
     const dots = Array.from(carousel.querySelectorAll<HTMLButtonElement>('[data-highlight-dot]'));
+    const manualPlayback = window.matchMedia('(max-width: 760px), (hover: none), (prefers-reduced-motion: reduce)');
     const slideCount = dots.length;
     let currentSlide = 0;
 
@@ -105,7 +117,9 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
 
     const showSlide = (slideIndex: number) => {
       currentSlide = slideIndex;
-      track.style.transform = `translateX(-${currentSlide * 100}%)`;
+      track.style.setProperty('--highlight-offset', `-${currentSlide * 100}%`);
+
+      slides.forEach((slide, index) => { slide.inert = index !== currentSlide; });
 
       dots.forEach((dot, index) => {
         const isActive = index === currentSlide;
@@ -120,7 +134,7 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
     let isHoveringCarousel = false;
 
     const startAutoAdvance = () => {
-      if (autoAdvanceTimer !== undefined) return;
+      if (manualPlayback.matches || autoAdvanceTimer !== undefined) return;
       autoAdvanceTimer = window.setInterval(advanceSlide, 3000);
     };
 
@@ -149,6 +163,10 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
     };
 
     startAutoAdvance();
+    manualPlayback.addEventListener('change', () => {
+      if (manualPlayback.matches) stopAutoAdvance();
+      else resumeWhenInactive();
+    });
     carousel.addEventListener('pointerenter', () => {
       isHoveringCarousel = true;
       stopAutoAdvance();
@@ -185,6 +203,7 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
     --muted: #666666;
     --line: #ece7e7;
     --shadow: 0 18px 60px rgb(125 13 20 / 10%);
+    --site-banner-height: max(3.5rem, 100vw / 13.575);
     font-family:
       Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
       "Segoe UI", sans-serif;
@@ -209,9 +228,9 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
   .site-banner-image {
     display: block;
     width: 100%;
-    max-width: 100%;
-    height: auto;
-    aspect-ratio: 13575 / 1984;
+    height: var(--site-banner-height);
+    object-fit: cover;
+    object-position: left center;
   }
 
   a {
@@ -264,6 +283,10 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
     transform: translateX(-0.5in);
   }
 
+  .site-nav-toggle {
+    display: none;
+  }
+
   .nav-menu {
     position: relative;
   }
@@ -271,7 +294,7 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
   .site-nav a {
     display: inline-flex;
     border: 1px solid transparent;
-    border-radius: 999px;
+    border-radius: 8px;
     padding: 0.32rem 0.68rem;
     color: var(--muted);
     font-size: 0.88rem;
@@ -303,7 +326,7 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
     min-width: 10rem;
     padding: 0.65rem 0.45rem 0.45rem;
     border: 1px solid var(--line);
-    border-radius: 18px;
+    border-radius: 9px;
     background: var(--surface);
     box-shadow: var(--shadow);
     opacity: 0;
@@ -332,16 +355,18 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
 
   .highlight-carousel {
     position: relative;
-    width: min(80vw, 1180px);
+    width: min(100%, 80vw);
     margin: 0 auto;
-    overflow: hidden;
-    border-radius: 18px;
+  }
+
+  .highlight-window {
+    overflow: clip;
+    border-radius: 9px;
   }
 
   .highlight-track {
     display: flex;
-    border-radius: 18px;
-    background: #111111;
+    transform: translateX(var(--highlight-offset, 0%));
     transition: transform 676ms ease;
   }
 
@@ -350,9 +375,9 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
     flex: 0 0 100%;
     margin: 0;
     overflow: hidden;
-    border-radius: 18px;
-    aspect-ratio: 16 / 7;
-    background: var(--line);
+    border-radius: 9px;
+    height: min(32.25rem, 35vw, max(10rem, 100svh - var(--site-banner-height) - var(--highlight-page-space, 10rem)));
+    background: #111111;
   }
 
   .highlight-slide img {
@@ -360,30 +385,32 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
     width: 100%;
     height: 100%;
     border-radius: inherit;
-    object-fit: cover;
+    object-fit: contain;
   }
 
   .highlight-caption {
     position: absolute;
     inset: 0 0 0 auto;
     display: grid;
-    align-content: center;
+    align-content: safe center;
     width: 35%;
     min-width: 16rem;
     padding: clamp(1rem, 2vw, 1.5rem);
-    border-radius: 18px;
+    overflow: auto;
+    border-radius: 9px;
     background: rgb(0 0 0 / 65%);
     color: #ffffff;
     opacity: 0;
-    transform: none;
+    visibility: hidden;
     pointer-events: none;
     transition: opacity 180ms ease;
   }
 
-  .highlight-image-link:hover + .highlight-caption,
-  .highlight-image-link:focus-visible + .highlight-caption,
-  .highlight-slide > img:hover + .highlight-caption {
+  .highlight-slide:hover .highlight-caption,
+  .highlight-slide:focus-within .highlight-caption {
     opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
   }
 
   .highlight-caption strong {
@@ -422,6 +449,7 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
     display: grid;
     gap: clamp(2.5rem, 7vw, 5rem);
     padding: clamp(1.4rem, 4vw, 2.5rem) 0 clamp(3rem, 8vw, 6rem);
+    overflow-wrap: anywhere;
   }
 
   main > * {
@@ -433,7 +461,7 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
   .panel,
   .card {
     border: 1px solid var(--line);
-    border-radius: 30px;
+    border-radius: 15px;
     background: var(--surface);
     box-shadow: var(--shadow);
   }
@@ -521,7 +549,7 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
 
   .button,
   .actions a {
-    border-radius: 999px;
+    border-radius: 8px;
     padding: 0.85rem 1.2rem;
     background: var(--accent);
     color: white;
@@ -578,28 +606,117 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
     line-height: 1.55;
   }
 
-  @media (max-width: 760px) {
-
+  @media (max-width: 760px), (hover: none) {
     .highlight-carousel {
-      width: calc(100% - 2rem);
+      width: 100%;
+    }
+
+    .highlight-window {
+      border: 1px solid var(--line);
+    }
+
+    .highlight-track {
+      display: block;
+      transform: none;
     }
 
     .highlight-slide {
-      aspect-ratio: 4 / 3;
+      height: auto;
+      background: var(--surface);
+    }
+
+    .highlight-slide[inert] {
+      display: none;
+    }
+
+    .highlight-slide img {
+      height: auto;
+      aspect-ratio: 16 / 7;
+      border-radius: 0;
+      background: #111111;
     }
 
     .highlight-caption {
-      inset: auto 0 0;
-      width: 100%;
+      position: static;
+      display: block;
+      width: auto;
       min-width: 0;
-      align-content: start;
-      border-radius: 18px 18px 0 0;
-      transform: translateY(0.75rem);
+      padding: 0.75rem;
+      overflow: visible;
+      border-radius: 0;
+      background: var(--surface);
+      color: var(--text);
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
     }
 
+    .highlight-caption strong {
+      margin-bottom: 0.35rem;
+    }
+
+    .highlight-caption p {
+      font-size: 0.9375rem;
+      line-height: 1.4;
+    }
+
+    .highlight-dots {
+      gap: 0.15rem;
+      margin-top: 0.25rem;
+    }
+
+    .highlight-dots button {
+      display: grid;
+      width: 2.25rem;
+      height: 2.25rem;
+      place-items: center;
+      border: 0;
+      background: transparent;
+    }
+
+    .highlight-dots button::before {
+      content: '';
+      width: 0.75rem;
+      height: 0.75rem;
+      border: 1px solid rgb(181 22 31 / 55%);
+      border-radius: 50%;
+      background: rgb(181 22 31 / 18%);
+    }
+
+    .highlight-dots button.is-active {
+      background: transparent;
+    }
+
+    .highlight-dots button.is-active::before {
+      background: var(--accent);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .highlight-track {
+      transition: none;
+    }
+  }
+
+  @media (max-width: 760px), (max-width: 950px) and (orientation: landscape) and (max-height: 500px) and (hover: none) {
+    .highlight-section {
+      gap: 0.55rem;
+    }
+
+    .highlight-section .eyebrow {
+      margin-bottom: 0;
+    }
+
+    main:has(.highlight-section) {
+      padding-top: 0.9rem;
+    }
+  }
+
+  @media (max-width: 760px) {
     .site-header {
       grid-template-columns: 1fr;
       align-items: flex-start;
+      gap: 0.35rem;
     }
 
     .brand {
@@ -608,7 +725,14 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
 
     .site-nav {
       justify-content: flex-start;
+      gap: 0.15rem;
       transform: none;
+    }
+
+    .site-nav a {
+      align-items: center;
+      min-height: 2rem;
+      padding-inline: 0.5rem;
     }
 
     .nav-dropdown {
@@ -623,6 +747,53 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
 
     .site-footer {
       flex-direction: column;
+    }
+  }
+
+  @media (max-width: 440px) {
+    .site-nav {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 360px) and (max-height: 650px) {
+    .site-header {
+      grid-template-columns: 1fr auto;
+      align-items: center;
+    }
+
+    .site-nav-toggle:not([hidden]) {
+      display: block;
+      min-height: 2rem;
+      padding: 0.25rem 0.6rem;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--accent-deep);
+      font: inherit;
+    }
+
+    .site-nav {
+      grid-column: 1 / -1;
+    }
+
+    .site-nav-toggle:not([hidden])[aria-expanded="false"] + .site-nav {
+      display: none;
+    }
+  }
+
+  @media (max-width: 950px) and (orientation: landscape) and (max-height: 500px) and (hover: none) {
+    .highlight-slide:not([inert]) {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      align-items: center;
+      background: #111111;
+    }
+
+    .highlight-caption {
+      align-self: stretch;
+      align-content: center;
     }
   }
 </style>

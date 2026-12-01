@@ -108,27 +108,24 @@ const publications = [
     <div class="section-heading">
       <p class="eyebrow" id="preprint-list-title">Preprints</p>
     </div>
-    <div class="panel publications-panel">
-      <ul class="publication-list">
-        <li class="publication-item">
-          <a class="publication-title" href="https://arxiv.org/abs/2611.32586" target="_blank" rel="noreferrer">
-            Topological terahertz fields from tunable vectorial currents
-          </a>
-          <p class="publication-authors">Jacob Pettine, Tae Gwan Park, Yanhe Lyu, Wangke Yu, John B. Maier, Matthew Yeung, Rujuta Sane, Chun-Chieh Chang, Nuh Gedik, Yijie Shen, and Hou-Tong Chen</p>
-          <p class="publication-meta">
-            <span>arXiv:2611.32586</span>
-            <span>2026</span>
-          </p>
-        </li>
-      </ul>
-    </div>
+    <ul class="publication-list">
+      <li class="publication-item">
+        <a class="publication-title" href="https://arxiv.org/abs/2611.32586" target="_blank" rel="noreferrer">
+          Topological terahertz fields from tunable vectorial currents
+        </a>
+        <p class="publication-authors">Jacob Pettine, Tae Gwan Park, Yanhe Lyu, Wangke Yu, John B. Maier, Matthew Yeung, Rujuta Sane, Chun-Chieh Chang, Nuh Gedik, Yijie Shen, and Hou-Tong Chen</p>
+        <p class="publication-meta">
+          <span>arXiv:2611.32586</span>
+          <span>2026</span>
+        </p>
+      </li>
+    </ul>
   </section>
   <section class="publications-section" aria-labelledby="publication-list-title">
     <div class="section-heading">
-      <p class="eyebrow" id="publication-list-title">Publication list</p>
+      <p class="eyebrow" id="publication-list-title">Publications</p>
     </div>
-    <div class="panel publications-panel">
-      <ul class="publication-list">
+    <ul class="publication-list">
       {publications.map((publication) => (
         <li class="publication-item">
           <a class="publication-title" href={publication.link} target="_blank" rel="noreferrer">
@@ -141,20 +138,19 @@ const publications = [
           </p>
         </li>
       ))}
-      </ul>
-    </div>
+    </ul>
   </section>
 </BaseLayout>
 
 <style>
-  .publications-section { display: grid; gap: 1.5rem; }
-  .publications-panel { display: grid; gap: 1.5rem; }
-  .section-heading { max-width: 48rem; }
+  :global(main:has(.publications-section)) { row-gap: clamp(2rem, 4vw, 3.5rem); }
+  .publications-section { display: grid; gap: 0.75rem; max-width: 68rem; margin-inline: auto; }
+  .section-heading p { margin-bottom: 0; }
   .publication-list { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
-  .publication-item { padding: 1.2rem; border: 1px solid var(--line); border-radius: 22px; background: linear-gradient(135deg, var(--surface-warm), var(--surface)); }
+  .publication-item { padding: clamp(0.85rem, 2vw, 1.2rem); border: 1px solid var(--line); border-radius: 11px; background: linear-gradient(135deg, var(--surface-warm), var(--surface)); }
   .publication-title { display: inline-block; margin-bottom: 0.55rem; color: var(--accent-deep); font-size: 1.08rem; font-weight: 850; line-height: 1.35; text-decoration-thickness: 0.08em; text-underline-offset: 0.2em; }
   .publication-authors { margin-bottom: 0.7rem; color: var(--muted); font-size: 1rem; line-height: 1.65; }
   .publication-authors sup { position: relative; top: 0.08em; color: #5a1021; font-size: 0.72em; font-weight: 850; line-height: 0; }
   .publication-meta { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0; }
-  .publication-meta span { border-radius: 999px; padding: 0.25rem 0.65rem; background: var(--accent-soft); color: var(--accent-deep); font-size: 0.82rem; font-weight: 800; }
+  .publication-meta span { border-radius: 6px; padding: 0.25rem 0.65rem; background: var(--accent-soft); color: var(--accent-deep); font-size: 0.82rem; font-weight: 800; }
 </style>
