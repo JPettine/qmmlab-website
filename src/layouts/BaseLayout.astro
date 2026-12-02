@@ -1,4 +1,7 @@
 ---
+import { Image } from 'astro:assets';
+import banner from '../../public/images/QMMLab_Banner.png';
+
 interface Props {
   title?: string;
   description?: string;
@@ -39,12 +42,15 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
     <title>{title}</title>
   </head>
   <body>
-    <img
+    <Image
       class="site-banner-image"
-      src="/images/QMMLab_Banner.png"
+      src={banner}
       alt="QMM Lab banner"
-      width="13575"
-      height="1000"
+      format="webp"
+      width={1600}
+      widths={[800, 1200, 1600, 2400, 3200]}
+      sizes="(max-width: 760px) 760px, 100vw"
+      loading="eager"
     />
 
     <header class="site-header" aria-label="QMM Lab site header">

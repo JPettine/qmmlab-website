@@ -1,6 +1,8 @@
 ---
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, parse } from 'node:path';
+import type { ImageMetadata } from 'astro';
+import { getImage } from 'astro:assets';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import FormattedText from '../components/FormattedText.astro';
 
@@ -136,6 +138,33 @@ const researchSlides = (snapshotImages.length > 0 ? snapshotImages : snapshotPla
     randomKey: Math.random(),
   }))
   .sort((a, b) => a.randomKey - b.randomKey);
+
+const imageSources = import.meta.glob<ImageMetadata>(
+  '/public/{highlights,home/snapshots}/*.{png,jpg,jpeg,PNG,JPG,JPEG}',
+  { eager: true, import: 'default' },
+);
+
+const responsiveImage = async (path: string, widths: number[], sizes: string) => {
+  const source = imageSources[`/public${path}`];
+  if (!source) return { src: path, decoding: 'async' as const };
+
+  const image = await getImage({ src: source, width: Math.min(widths[1], source.width), widths, sizes, format: 'webp' });
+  return { ...image.attributes, src: image.src, srcset: image.srcSet.attribute };
+};
+
+const highlightImages = await Promise.all(highlightSlides.map((slide) => responsiveImage(
+  slide.image,
+  [480, 800, 1200, 1600, 2200],
+  '(max-width: 760px) calc(100vw - 32px), (hover: none) calc(100vw - 32px), (max-width: 1475px) 80vw, 1180px',
+)));
+const snapshotImageProps = new Map(await Promise.all(researchSlides
+  .filter((slide) => slide.image)
+  .map(async (slide) => [slide.image, await responsiveImage(
+    slide.image,
+    [360, 640, 900, 1200],
+    '(max-width: 760px) calc(100vw - 80px), (hover: none) calc(100vw - 80px), 360px',
+  )] as const)));
+
 const scrollingResearchSlides = researchSlides.length > 1
   ? [...researchSlides, ...researchSlides, ...researchSlides]
   : researchSlides;
@@ -153,10 +182,10 @@ const scrollingResearchSlides = researchSlides.length > 1
                 <figure class="highlight-slide" inert={index !== 0}>
                   {slide.href ? (
                     <a class="highlight-image-link" href={slide.href} target={slide.isExternal ? '_blank' : undefined} rel={slide.isExternal ? 'noreferrer' : undefined}>
-                      <img src={slide.image} alt={slide.summary} loading="eager" />
+                      <img {...highlightImages[index]} alt={slide.summary} loading={index === 0 ? 'eager' : 'lazy'} fetchpriority={index === 0 ? 'high' : 'low'} />
                     </a>
                   ) : (
-                    <img src={slide.image} alt={slide.summary} loading="eager" />
+                    <img {...highlightImages[index]} alt={slide.summary} loading={index === 0 ? 'eager' : 'lazy'} fetchpriority={index === 0 ? 'high' : 'low'} />
                   )}
                   <figcaption class="highlight-caption">
                     <strong>{slide.summary}</strong>
@@ -212,7 +241,7 @@ const scrollingResearchSlides = researchSlides.length > 1
             {scrollingResearchSlides.map((slide, index) => (
               <a class="research-slide" href={slide.href} data-loop-copy={index >= researchSlides.length ? '' : undefined}>
                 {slide.image ? (
-                  <img class="snapshot-image" src={slide.image} alt={slide.title} loading="lazy" />
+                  <img class="snapshot-image" {...snapshotImageProps.get(slide.image)} alt={slide.title} loading="lazy" />
                 ) : (
                   <div class="snapshot-placeholder" aria-hidden="true"></div>
                 )}
@@ -225,7 +254,10 @@ const scrollingResearchSlides = researchSlides.length > 1
             </div>
           </div>
           {researchSlides.length > 1 && (
-            <button class="research-carousel-arrow research-carousel-arrow-right" type="button" aria-label="Next research snapshot" data-research-carousel-next><span aria-hidden="true">›</span></button>
+            <>
+              <button class="research-carousel-playback" type="button" aria-label="Pause automatic scrolling" data-research-carousel-playback hidden>Pause</button>
+              <button class="research-carousel-arrow research-carousel-arrow-right" type="button" aria-label="Next research snapshot" data-research-carousel-next><span aria-hidden="true">›</span></button>
+            </>
           )}
         </div>
       </section>
@@ -829,7 +861,7 @@ const scrollingResearchSlides = researchSlides.length > 1
     .research-carousel-shell {
       --snapshot-spacing: 0.65rem;
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
       gap: 0.5rem;
     }
 
@@ -872,7 +904,21 @@ const scrollingResearchSlides = researchSlides.length > 1
     }
 
     .research-carousel-arrow-right {
+      grid-column: 3;
+    }
+
+    .research-carousel-playback {
       grid-column: 2;
+      grid-row: 2;
+      min-width: 4.5rem;
+      padding: 0.25rem 0.7rem;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--accent-deep);
+      font: inherit;
+      font-size: 0.875rem;
+      cursor: pointer;
     }
   }
 
@@ -931,12 +977,19 @@ const scrollingResearchSlides = researchSlides.length > 1
     const track = carousel.querySelector<HTMLElement>('.carousel-track');
     const prev = carousel.querySelector<HTMLButtonElement>('[data-research-carousel-prev]');
     const next = carousel.querySelector<HTMLButtonElement>('[data-research-carousel-next]');
+    const playback = carousel.querySelector<HTMLButtonElement>('[data-research-carousel-playback]');
 
     const [firstSlide, secondSlide] = track?.querySelectorAll<HTMLElement>('.research-slide:not([data-loop-copy])') ?? [];
-    if (!windowEl || !track || !prev || !next || !firstSlide || !secondSlide) return;
+    if (!windowEl || !track || !prev || !next || !playback || !firstSlide || !secondSlide) return;
 
-    const manualMode = window.matchMedia('(max-width: 760px), (hover: none), (prefers-reduced-motion: reduce)');
+    const compactLayout = window.matchMedia('(max-width: 760px), (hover: none)');
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const usesNativeScroll = () => compactLayout.matches || reducedMotion.matches;
     let animationFrame: number | undefined;
+    let autoAdvanceTimer: number | undefined;
+    let isInView = false;
+    let isTouching = false;
+    let autoAdvancePaused = false;
     let offset = 0;
     let lastTime = performance.now();
     let isPaused = false;
@@ -967,13 +1020,17 @@ const scrollingResearchSlides = researchSlides.length > 1
     };
 
     const updatePlayback = () => {
-      if (manualMode.matches) {
+      playback.hidden = !compactLayout.matches || reducedMotion.matches;
+      scheduleAutoAdvance();
+
+      if (usesNativeScroll()) {
         if (animationFrame !== undefined) cancelAnimationFrame(animationFrame);
         animationFrame = undefined;
         track.style.removeProperty('transform');
         return;
       }
 
+      if (animationFrame !== undefined) return;
       windowEl.scrollTo({ left: 0, behavior: 'instant' });
       lastTime = performance.now();
       wrapOffset();
@@ -983,7 +1040,7 @@ const scrollingResearchSlides = researchSlides.length > 1
 
     const move = (direction: 1 | -1) => {
       const distance = secondSlide.offsetLeft - firstSlide.offsetLeft;
-      if (manualMode.matches) {
+      if (usesNativeScroll()) {
         const left = windowEl.scrollLeft;
         const end = windowEl.scrollWidth - windowEl.clientWidth;
         const atEnd = direction === 1 && left >= end - 1;
@@ -997,17 +1054,55 @@ const scrollingResearchSlides = researchSlides.length > 1
       render();
     };
 
+    const scheduleAutoAdvance = () => {
+      window.clearTimeout(autoAdvanceTimer);
+      if (playback.hidden || !isInView || isTouching || autoAdvancePaused || document.hidden || windowEl.matches(':focus-within')) return;
+
+      autoAdvanceTimer = window.setTimeout(() => {
+        move(1);
+        scheduleAutoAdvance();
+      }, 5500);
+    };
+
+    const observer = new IntersectionObserver(([entry]) => {
+      isInView = entry.intersectionRatio >= 0.5;
+      scheduleAutoAdvance();
+    }, { threshold: 0.5 });
+    observer.observe(windowEl);
+
+    windowEl.addEventListener('scroll', scheduleAutoAdvance, { passive: true });
+    windowEl.addEventListener('touchstart', () => {
+      isTouching = true;
+      scheduleAutoAdvance();
+    }, { passive: true });
+    const finishTouch = () => {
+      isTouching = false;
+      scheduleAutoAdvance();
+    };
+    windowEl.addEventListener('touchend', finishTouch);
+    windowEl.addEventListener('touchcancel', finishTouch);
+    windowEl.addEventListener('focusin', scheduleAutoAdvance);
+    windowEl.addEventListener('focusout', () => window.setTimeout(scheduleAutoAdvance, 0));
+    document.addEventListener('visibilitychange', scheduleAutoAdvance);
+    playback.addEventListener('click', () => {
+      autoAdvancePaused = !autoAdvancePaused;
+      playback.textContent = autoAdvancePaused ? 'Play' : 'Pause';
+      playback.setAttribute('aria-label', autoAdvancePaused ? 'Resume automatic scrolling' : 'Pause automatic scrolling');
+      scheduleAutoAdvance();
+    });
+
     carousel.addEventListener('mouseenter', () => { isPaused = true; });
     carousel.addEventListener('mouseleave', () => { isPaused = false; });
     carousel.addEventListener('focusin', () => { isPaused = true; });
     carousel.addEventListener('focusout', () => { isPaused = false; });
     window.addEventListener('resize', () => {
-      if (!manualMode.matches) {
+      if (!usesNativeScroll()) {
         wrapOffset();
         render();
       }
     });
-    manualMode.addEventListener('change', updatePlayback);
+    compactLayout.addEventListener('change', updatePlayback);
+    reducedMotion.addEventListener('change', updatePlayback);
 
     prev.addEventListener('click', () => move(-1));
     next.addEventListener('click', () => move(1));
