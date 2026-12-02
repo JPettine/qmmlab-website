@@ -348,14 +348,10 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
     white-space: nowrap;
   }
 
-  .highlight-section {
-    display: grid;
-    gap: 0.85rem;
-  }
-
   .highlight-carousel {
+    --highlight-max-height: max(10rem, 100svh - var(--site-banner-height) - var(--highlight-page-space, 8rem));
     position: relative;
-    width: min(100%, 80vw);
+    width: min(100%, 80vw, calc(var(--highlight-max-height) * 16 / 7));
     margin: 0 auto;
   }
 
@@ -376,8 +372,7 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
     margin: 0;
     overflow: hidden;
     border-radius: 9px;
-    height: min(32.25rem, 35vw, max(10rem, 100svh - var(--site-banner-height) - var(--highlight-page-space, 10rem)));
-    background: #111111;
+    aspect-ratio: 16 / 7;
   }
 
   .highlight-slide img {
@@ -385,7 +380,7 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
     width: 100%;
     height: 100%;
     border-radius: inherit;
-    object-fit: contain;
+    object-fit: cover;
   }
 
   .highlight-caption {
@@ -621,8 +616,7 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
     }
 
     .highlight-slide {
-      height: auto;
-      background: var(--surface);
+      aspect-ratio: auto;
     }
 
     .highlight-slide[inert] {
@@ -633,7 +627,6 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
       height: auto;
       aspect-ratio: 16 / 7;
       border-radius: 0;
-      background: #111111;
     }
 
     .highlight-caption {
@@ -699,14 +692,6 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
   }
 
   @media (max-width: 760px), (max-width: 950px) and (orientation: landscape) and (max-height: 500px) and (hover: none) {
-    .highlight-section {
-      gap: 0.55rem;
-    }
-
-    .highlight-section .eyebrow {
-      margin-bottom: 0;
-    }
-
     main:has(.highlight-section) {
       padding-top: 0.9rem;
     }
@@ -787,8 +772,10 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
     .highlight-slide:not([inert]) {
       display: grid;
       grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-      align-items: center;
-      background: #111111;
+    }
+
+    .highlight-slide img {
+      min-height: 100%;
     }
 
     .highlight-caption {

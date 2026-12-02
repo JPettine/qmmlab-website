@@ -142,11 +142,8 @@ const researchSlides = (snapshotImages.length > 0 ? snapshotImages : snapshotPla
 <BaseLayout title="QMM Lab" description="Quantum Meta-Matter research group website.">
   {
     highlightSlides.length > 0 && (
-      <section class="highlight-section" aria-labelledby="highlights-title">
-        <div class="section-heading">
-          <p class="eyebrow" id="highlights-title">Highlights</p>
-        </div>
-        <div class="highlight-carousel" aria-label="Research highlights" data-highlight-carousel>
+      <section class="highlight-section" aria-label="Research highlights">
+        <div class="highlight-carousel" data-highlight-carousel>
           <div class="highlight-window">
             <div class="highlight-track">
               {highlightSlides.map((slide, index) => (
@@ -791,7 +788,7 @@ const researchSlides = (snapshotImages.length > 0 ? snapshotImages : snapshotPla
     }
 
     .highlight-section:has(~ .home-news-bar) {
-      --highlight-page-space: 22.5rem;
+      --highlight-page-space: 20.5rem;
     }
   }
 
