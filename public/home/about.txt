@@ -1,4 +1,4 @@
 Welcome to the Quantum Meta-Matter Laboratory!
 
-We are using high-precision nanofabrication and ultrafast light to both measure and modify the properties of quantum materials. Our goal is to understand how we can tune the symmetries, phases, and ultrafast responses of condensed matter systems by design, unlocking new pathways to discovery. Please take a look around to see how we are doing this!
+We are using high-precision nanofabrication and ultrafast light to both measure and modify the properties of quantum materials. Our goal is to understand how we can tune the symmetries, phases, and ultrafast responses of condensed matter systems by design, unlocking new pathways to discovery. To see how we are doing this, please take a look around!
 
