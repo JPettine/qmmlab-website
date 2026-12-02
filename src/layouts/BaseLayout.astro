@@ -162,7 +162,7 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
       timer = window.setTimeout(async () => {
         await showSlide((currentSlide + 1) % slideCount, true);
         scheduleAdvance();
-      }, compactLayout.matches ? 6000 : 3000);
+      }, 3000);
     };
 
     const updatePlayback = () => {
@@ -202,7 +202,7 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
     carousel.addEventListener('focusout', () => window.setTimeout(scheduleAdvance, 0));
     playback.addEventListener('click', () => {
       isPaused = !isPaused;
-      playback.textContent = isPaused ? 'Play' : 'Pause';
+      playback.toggleAttribute('data-paused', isPaused);
       playback.setAttribute('aria-label', isPaused ? 'Resume Highlights autoplay' : 'Pause Highlights autoplay');
       scheduleAdvance();
     });
@@ -718,17 +718,34 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
       background: var(--accent);
     }
 
-    .highlight-playback {
+    .carousel-playback:not([hidden]) {
+      display: inline-grid;
+      min-width: 2.25rem;
       min-height: 2.25rem;
-      margin-inline-start: 0.4rem;
-      padding: 0 0.55rem;
+      place-items: center;
+      padding: 0;
       border: 1px solid var(--line);
       border-radius: 8px;
       background: var(--surface);
       color: var(--accent-deep);
-      font: inherit;
-      font-size: 0.875rem;
       cursor: pointer;
+    }
+
+    .carousel-playback::before {
+      content: '';
+      width: 0.6rem;
+      height: 0.75rem;
+      border-inline: 2px solid currentColor;
+    }
+
+    .carousel-playback[data-paused]::before {
+      border: 0;
+      background: currentColor;
+      clip-path: polygon(0 0, 100% 50%, 0 100%);
+    }
+
+    .highlight-playback {
+      margin-inline-start: 0.4rem;
     }
   }
 
@@ -818,7 +835,7 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
     }
 
     .highlight-dots [data-highlight-dot],
-    .highlight-playback {
+    .highlight-playback:not([hidden]) {
       min-height: 2rem;
       height: 2rem;
     }
