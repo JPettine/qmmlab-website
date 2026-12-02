@@ -1,3 +1,4 @@
-Designing quantum matter at the nanoscale
+Welcome to the Quantum Meta-Matter Laboratory!
 
-Welcome to the Quantum Meta-Matter Laboratory! We use precision nano- and meta-fabrication to tune the fundamental symmetries, electronic properties, quantum phases, and ultrafast responses of quantum matter. By combining designer architectures with optical, terahertz, and nanoscale probes, we aim to uncover new ways of controlling collective behavior in materials and to build platforms where geometry, symmetry, and light become knobs for discovery.
+We are using high-precision nanofabrication and ultrafast light to both measure and modify the properties of quantum materials. Our goal is to understand how we can tune the symmetries, phases, and ultrafast responses of condensed matter systems by design, unlocking new pathways to discovery. Please take a look around to see how we are doing this!
+
