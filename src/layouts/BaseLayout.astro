@@ -100,6 +100,8 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
 </html>
 
 <script>
+  import { loadDeferredImage } from '../scripts/deferred-image';
+
   const navToggle = document.querySelector<HTMLButtonElement>('.site-nav-toggle');
   if (navToggle) {
     navToggle.hidden = false;
@@ -115,13 +117,33 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
     const track = carousel.querySelector<HTMLElement>('.highlight-track');
     const slides = carousel.querySelectorAll<HTMLElement>('.highlight-slide');
     const dots = Array.from(carousel.querySelectorAll<HTMLButtonElement>('[data-highlight-dot]'));
-    const manualPlayback = window.matchMedia('(max-width: 760px), (hover: none), (prefers-reduced-motion: reduce)');
+    const playback = carousel.querySelector<HTMLButtonElement>('[data-highlight-playback]');
+    const compactLayout = window.matchMedia('(max-width: 760px), (hover: none)');
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const slideCount = dots.length;
     let currentSlide = 0;
+    let selection = 0;
+    let timer: number | undefined;
+    let isInView = false;
+    let isHovering = false;
+    let isTouching = false;
+    let isPaused = false;
 
-    if (!track || slideCount < 2) return;
+    if (!track || !playback || slideCount < 2) return;
 
-    const showSlide = (slideIndex: number) => {
+    const canAdvance = () => !reducedMotion.matches && isInView && !document.hidden
+      && !isHovering && !isTouching && !isPaused && !carousel.querySelector('.highlight-slide:focus-within');
+
+    const showSlide = async (slideIndex: number, automatic = false) => {
+      const request = ++selection;
+      const image = slides[slideIndex].querySelector('img');
+      if (image) {
+        image.loading = 'eager';
+        loadDeferredImage(image);
+        await image.decode().catch(() => {});
+      }
+      if (request !== selection || (automatic && !canAdvance())) return;
+
       currentSlide = slideIndex;
       track.style.setProperty('--highlight-offset', `-${currentSlide * 100}%`);
 
@@ -134,66 +156,65 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
       });
     };
 
-    const advanceSlide = () => showSlide((currentSlide + 1) % slideCount);
-    let autoAdvanceTimer: number | undefined;
-    let dotClickResumeTimer: number | undefined;
-    let isHoveringCarousel = false;
-
-    const startAutoAdvance = () => {
-      if (manualPlayback.matches || autoAdvanceTimer !== undefined) return;
-      autoAdvanceTimer = window.setInterval(advanceSlide, 3000);
+    const scheduleAdvance = () => {
+      window.clearTimeout(timer);
+      if (!canAdvance()) return;
+      timer = window.setTimeout(async () => {
+        await showSlide((currentSlide + 1) % slideCount, true);
+        scheduleAdvance();
+      }, compactLayout.matches ? 6000 : 3000);
     };
 
-    const stopAutoAdvance = () => {
-      if (autoAdvanceTimer === undefined) return;
-      window.clearInterval(autoAdvanceTimer);
-      autoAdvanceTimer = undefined;
+    const updatePlayback = () => {
+      playback.hidden = !compactLayout.matches || reducedMotion.matches;
+      scheduleAdvance();
     };
+    const observer = new IntersectionObserver(([entry]) => {
+      isInView = entry.isIntersecting;
+      scheduleAdvance();
+    });
+    observer.observe(carousel.querySelector('.highlight-window') ?? carousel);
 
-    const activeElementIsDot = () =>
-      document.activeElement instanceof HTMLElement && document.activeElement.hasAttribute('data-highlight-dot');
-
-    const resumeWhenInactive = () => {
-      window.setTimeout(() => {
-        if (isHoveringCarousel || (carousel.contains(document.activeElement) && !activeElementIsDot())) return;
-        startAutoAdvance();
-      }, 0);
+    compactLayout.addEventListener('change', updatePlayback);
+    reducedMotion.addEventListener('change', updatePlayback);
+    document.addEventListener('visibilitychange', scheduleAdvance);
+    carousel.addEventListener('pointerenter', (event) => {
+      if (event.pointerType !== 'mouse') return;
+      isHovering = true;
+      scheduleAdvance();
+    });
+    carousel.addEventListener('pointerleave', (event) => {
+      if (event.pointerType !== 'mouse') return;
+      isHovering = false;
+      scheduleAdvance();
+    });
+    carousel.addEventListener('touchstart', () => {
+      isTouching = true;
+      scheduleAdvance();
+    }, { passive: true });
+    const finishTouch = () => {
+      isTouching = false;
+      scheduleAdvance();
     };
-
-    const scheduleDotClickResume = () => {
-      if (dotClickResumeTimer !== undefined) window.clearTimeout(dotClickResumeTimer);
-      dotClickResumeTimer = window.setTimeout(() => {
-        dotClickResumeTimer = undefined;
-        if (!isHoveringCarousel) startAutoAdvance();
-      }, 2000);
-    };
-
-    startAutoAdvance();
-    manualPlayback.addEventListener('change', () => {
-      if (manualPlayback.matches) stopAutoAdvance();
-      else resumeWhenInactive();
+    carousel.addEventListener('touchend', finishTouch);
+    carousel.addEventListener('touchcancel', finishTouch);
+    carousel.addEventListener('focusin', scheduleAdvance);
+    carousel.addEventListener('focusout', () => window.setTimeout(scheduleAdvance, 0));
+    playback.addEventListener('click', () => {
+      isPaused = !isPaused;
+      playback.textContent = isPaused ? 'Play' : 'Pause';
+      playback.setAttribute('aria-label', isPaused ? 'Resume Highlights autoplay' : 'Pause Highlights autoplay');
+      scheduleAdvance();
     });
-    carousel.addEventListener('pointerenter', () => {
-      isHoveringCarousel = true;
-      stopAutoAdvance();
-    });
-    carousel.addEventListener('pointerleave', () => {
-      isHoveringCarousel = false;
-      resumeWhenInactive();
-    });
-    carousel.addEventListener('focusin', (event) => {
-      const targetIsDot = event.target instanceof HTMLElement && event.target.hasAttribute('data-highlight-dot');
-      if (!targetIsDot) stopAutoAdvance();
-    });
-    carousel.addEventListener('focusout', resumeWhenInactive);
 
     dots.forEach((dot, index) => {
-      dot.addEventListener('click', () => {
-        showSlide(index);
-        stopAutoAdvance();
-        scheduleDotClickResume();
+      dot.addEventListener('click', async () => {
+        window.clearTimeout(timer);
+        await showSlide(index);
+        scheduleAdvance();
       });
     });
+    updatePlayback();
   });
 </script>
 
@@ -435,7 +456,7 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
     margin-top: 0.85rem;
   }
 
-  .highlight-dots button {
+  .highlight-dots [data-highlight-dot] {
     width: 0.75rem;
     height: 0.75rem;
     padding: 0;
@@ -444,7 +465,7 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
     background: rgb(181 22 31 / 18%);
   }
 
-  .highlight-dots button.is-active {
+  .highlight-dots [data-highlight-dot].is-active {
     background: var(--accent);
   }
 
@@ -619,16 +640,20 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
     }
 
     .highlight-track {
-      display: block;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
       transform: none;
     }
 
     .highlight-slide {
+      grid-area: 1 / 1;
       aspect-ratio: auto;
+      align-self: start;
     }
 
-    .highlight-slide[inert] {
-      display: none;
+    .highlight-slide[inert],
+    .highlight-slide[inert] .highlight-caption {
+      visibility: hidden;
     }
 
     .highlight-slide img {
@@ -662,11 +687,12 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
     }
 
     .highlight-dots {
+      flex-wrap: wrap;
       gap: 0.15rem;
       margin-top: 0.25rem;
     }
 
-    .highlight-dots button {
+    .highlight-dots [data-highlight-dot] {
       display: grid;
       width: 2.25rem;
       height: 2.25rem;
@@ -675,7 +701,7 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
       background: transparent;
     }
 
-    .highlight-dots button::before {
+    .highlight-dots [data-highlight-dot]::before {
       content: '';
       width: 0.75rem;
       height: 0.75rem;
@@ -684,12 +710,25 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
       background: rgb(181 22 31 / 18%);
     }
 
-    .highlight-dots button.is-active {
+    .highlight-dots [data-highlight-dot].is-active {
       background: transparent;
     }
 
-    .highlight-dots button.is-active::before {
+    .highlight-dots [data-highlight-dot].is-active::before {
       background: var(--accent);
+    }
+
+    .highlight-playback {
+      min-height: 2.25rem;
+      margin-inline-start: 0.4rem;
+      padding: 0 0.55rem;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--accent-deep);
+      font: inherit;
+      font-size: 0.875rem;
+      cursor: pointer;
     }
   }
 
@@ -750,7 +789,40 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
     }
   }
 
+  @media (max-width: 380px) {
+    .highlight-caption p {
+      line-height: 1.35;
+    }
+  }
+
   @media (max-width: 360px) {
+    :root {
+      --site-banner-height: 3rem;
+    }
+
+    main:has(.highlight-section) {
+      padding-top: 0.375rem;
+    }
+
+    .highlight-section {
+      width: calc(100% + 1rem);
+      margin-inline: -0.5rem;
+    }
+
+    .highlight-caption {
+      padding: 0.375rem 0.5rem;
+    }
+
+    .highlight-dots {
+      margin-top: 0.125rem;
+    }
+
+    .highlight-dots [data-highlight-dot],
+    .highlight-playback {
+      min-height: 2rem;
+      height: 2rem;
+    }
+
     .site-header {
       grid-template-columns: 1fr auto;
       align-items: center;
@@ -777,9 +849,9 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
   }
 
   @media (max-width: 950px) and (orientation: landscape) and (max-height: 500px) and (hover: none) {
-    .highlight-slide:not([inert]) {
+    .highlight-slide {
       display: grid;
-      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .highlight-slide img {
@@ -789,6 +861,11 @@ const isActiveHref = (href: string) => href === '/' ? currentPath === '/' : curr
     .highlight-caption {
       align-self: stretch;
       align-content: center;
+      padding-block: 0.5rem;
+    }
+
+    .highlight-caption p {
+      line-height: 1.35;
     }
   }
 </style>

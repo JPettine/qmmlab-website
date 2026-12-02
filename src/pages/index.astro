@@ -146,11 +146,14 @@ const imageSources = import.meta.glob<ImageMetadata>(
 
 const responsiveImage = async (path: string, widths: number[], sizes: string) => {
   const source = imageSources[`/public${path}`];
-  if (!source) return { src: path, decoding: 'async' as const };
+  if (!source) return { src: path, srcset: undefined, decoding: 'async' as const };
 
   const image = await getImage({ src: source, width: Math.min(widths[1], source.width), widths, sizes, format: 'webp' });
-  return { ...image.attributes, src: image.src, srcset: image.srcSet.attribute };
+  return { ...image.attributes, loading: undefined, src: image.src, srcset: image.srcSet.attribute };
 };
+
+const deferImage = ({ src, srcset, ...attributes }: Awaited<ReturnType<typeof responsiveImage>>) =>
+  ({ ...attributes, 'data-src': src, 'data-srcset': srcset });
 
 const highlightImages = await Promise.all(highlightSlides.map((slide) => responsiveImage(
   slide.image,
@@ -162,7 +165,7 @@ const snapshotImageProps = new Map(await Promise.all(researchSlides
   .map(async (slide) => [slide.image, await responsiveImage(
     slide.image,
     [360, 640, 900, 1200],
-    '(max-width: 760px) calc(100vw - 80px), (hover: none) calc(100vw - 80px), 360px',
+    '(max-width: 486px) calc(74vw - 26px), 336px',
   )] as const)));
 
 const scrollingResearchSlides = researchSlides.length > 1
@@ -178,21 +181,21 @@ const scrollingResearchSlides = researchSlides.length > 1
         <div class="highlight-carousel" data-highlight-carousel>
           <div class="highlight-window">
             <div class="highlight-track">
-              {highlightSlides.map((slide, index) => (
-                <figure class="highlight-slide" inert={index !== 0}>
-                  {slide.href ? (
-                    <a class="highlight-image-link" href={slide.href} target={slide.isExternal ? '_blank' : undefined} rel={slide.isExternal ? 'noreferrer' : undefined}>
-                      <img {...highlightImages[index]} alt={slide.summary} loading={index === 0 ? 'eager' : 'lazy'} fetchpriority={index === 0 ? 'high' : 'low'} />
-                    </a>
-                  ) : (
-                    <img {...highlightImages[index]} alt={slide.summary} loading={index === 0 ? 'eager' : 'lazy'} fetchpriority={index === 0 ? 'high' : 'low'} />
-                  )}
-                  <figcaption class="highlight-caption">
-                    <strong>{slide.summary}</strong>
-                    {slide.description && <p><FormattedText text={slide.description} /></p>}
-                  </figcaption>
-                </figure>
-              ))}
+              {highlightSlides.map((slide, index) => {
+                const ImageLink = slide.href ? 'a' : 'div';
+                const image = highlightImages[index];
+                return (
+                  <figure class="highlight-slide" inert={index !== 0}>
+                    <ImageLink class="highlight-image-link" href={slide.href || undefined} target={slide.isExternal ? '_blank' : undefined} rel={slide.isExternal ? 'noreferrer' : undefined}>
+                      <img {...(index === 0 ? image : deferImage(image))} alt={slide.summary} loading="eager" fetchpriority={index === 0 ? 'high' : undefined} />
+                    </ImageLink>
+                    <figcaption class="highlight-caption">
+                      <strong>{slide.summary}</strong>
+                      {slide.description && <p><FormattedText text={slide.description} /></p>}
+                    </figcaption>
+                  </figure>
+                );
+              })}
             </div>
           </div>
           {highlightSlides.length > 1 && (
@@ -206,6 +209,7 @@ const scrollingResearchSlides = researchSlides.length > 1
                   data-highlight-dot={index}
                 />
               ))}
+              <button class="highlight-playback" type="button" aria-label="Pause Highlights autoplay" data-highlight-playback hidden>Pause</button>
             </div>
           )}
         </div>
@@ -233,24 +237,37 @@ const scrollingResearchSlides = researchSlides.length > 1
         </div>
 
         <div class="research-carousel-shell" data-research-carousel>
+          <noscript>
+            <style is:inline>
+              .snapshot-image[data-src], .research-slide[data-loop-copy] { display: none; }
+              .research-carousel .carousel-window { overflow-x: auto; }
+            </style>
+          </noscript>
           {researchSlides.length > 1 && (
             <button class="research-carousel-arrow research-carousel-arrow-left" type="button" aria-label="Previous research snapshot" data-research-carousel-prev><span aria-hidden="true">‹</span></button>
           )}
           <div class="carousel-window" aria-label="Scrolling research snapshots">
             <div class="carousel-track">
-            {scrollingResearchSlides.map((slide, index) => (
-              <a class="research-slide" href={slide.href} data-loop-copy={index >= researchSlides.length ? '' : undefined}>
-                {slide.image ? (
-                  <img class="snapshot-image" {...snapshotImageProps.get(slide.image)} alt={slide.title} loading="lazy" />
-                ) : (
-                  <div class="snapshot-placeholder" aria-hidden="true"></div>
-                )}
-                <div>
-                  <h3>{slide.title}</h3>
-                  <p><FormattedText text={slide.caption} /></p>
-                </div>
-              </a>
-            ))}
+            {scrollingResearchSlides.map((slide, index) => {
+              const image = snapshotImageProps.get(slide.image);
+              const isCopy = index >= researchSlides.length;
+              return (
+                <a class="research-slide" href={slide.href} data-loop-copy={isCopy ? '' : undefined}>
+                  {image ? (
+                    <>
+                      <img class="snapshot-image" {...deferImage(image)} alt={slide.title} loading="lazy" />
+                      {!isCopy && <noscript><img class="snapshot-image" {...image} alt={slide.title} loading="lazy" /></noscript>}
+                    </>
+                  ) : (
+                    <div class="snapshot-placeholder" aria-hidden="true"></div>
+                  )}
+                  <div>
+                    <h3>{slide.title}</h3>
+                    <p><FormattedText text={slide.caption} /></p>
+                  </div>
+                </a>
+              );
+            })}
             </div>
           </div>
           {researchSlides.length > 1 && (
@@ -522,6 +539,7 @@ const scrollingResearchSlides = researchSlides.length > 1
   }
 
   .carousel-window {
+    contain: inline-size;
     overflow: hidden;
     border: 1px solid var(--line);
     border-radius: 15px;
@@ -622,6 +640,10 @@ const scrollingResearchSlides = researchSlides.length > 1
     border-radius: 9px;
     object-fit: cover;
     background: linear-gradient(135deg, #dddddd, #f1f1f1);
+  }
+
+  .snapshot-image[data-src] {
+    color: transparent;
   }
 
   .dummy-art {
@@ -787,7 +809,7 @@ const scrollingResearchSlides = researchSlides.length > 1
     }
   }
 
-  @media (max-width: 760px), (hover: none), (prefers-reduced-motion: reduce) {
+  @media (prefers-reduced-motion: reduce) {
     .research-carousel-shell {
       --snapshot-spacing: 1rem;
     }
@@ -859,7 +881,6 @@ const scrollingResearchSlides = researchSlides.length > 1
 
   @media (max-width: 760px), (hover: none) {
     .research-carousel-shell {
-      --snapshot-spacing: 0.65rem;
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
       gap: 0.5rem;
@@ -867,11 +888,11 @@ const scrollingResearchSlides = researchSlides.length > 1
 
     .carousel-window {
       grid-area: 1 / 1 / 2 / -1;
+      overflow-x: auto;
+      scrollbar-width: none;
     }
 
     .research-slide {
-      flex-basis: 100%;
-      width: auto;
       min-height: 0;
       grid-template-rows: auto 1fr;
       gap: 0.65rem;
@@ -922,12 +943,6 @@ const scrollingResearchSlides = researchSlides.length > 1
     }
   }
 
-  @media (prefers-reduced-motion: no-preference) {
-    .carousel-window {
-      scroll-behavior: smooth;
-    }
-  }
-
   @media (760px < width <= 950px) and (max-height: 500px) and (hover: none) and (pointer: coarse) {
     .home-news-bar {
       order: 0;
@@ -970,77 +985,89 @@ const scrollingResearchSlides = researchSlides.length > 1
 
 
 <script>
+  import { loadDeferredImage } from '../scripts/deferred-image';
+
   const researchCarousels = document.querySelectorAll<HTMLElement>('[data-research-carousel]');
 
   researchCarousels.forEach((carousel) => {
     const windowEl = carousel.querySelector<HTMLElement>('.carousel-window');
     const track = carousel.querySelector<HTMLElement>('.carousel-track');
+    if (!windowEl || !track) return;
+
+    const imageObserver = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      track.querySelectorAll<HTMLImageElement>('img[data-src]').forEach(loadDeferredImage);
+      imageObserver.disconnect();
+    }, { rootMargin: '160px 0px' });
+    imageObserver.observe(windowEl);
+
     const prev = carousel.querySelector<HTMLButtonElement>('[data-research-carousel-prev]');
     const next = carousel.querySelector<HTMLButtonElement>('[data-research-carousel-next]');
     const playback = carousel.querySelector<HTMLButtonElement>('[data-research-carousel-playback]');
-
-    const [firstSlide, secondSlide] = track?.querySelectorAll<HTMLElement>('.research-slide:not([data-loop-copy])') ?? [];
-    if (!windowEl || !track || !prev || !next || !playback || !firstSlide || !secondSlide) return;
+    const [firstSlide, secondSlide] = track.querySelectorAll<HTMLElement>('.research-slide');
+    const firstCopy = track.querySelector<HTMLElement>('[data-loop-copy]');
+    if (!prev || !next || !playback || !firstSlide || !secondSlide || !firstCopy) return;
 
     const compactLayout = window.matchMedia('(max-width: 760px), (hover: none)');
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const usesNativeScroll = () => compactLayout.matches || reducedMotion.matches;
-    let animationFrame: number | undefined;
-    let autoAdvanceTimer: number | undefined;
-    let isInView = false;
-    let isTouching = false;
-    let autoAdvancePaused = false;
-    let offset = 0;
-    let lastTime = performance.now();
-    let isPaused = false;
     const speed = 32;
+    let animationFrame: number | undefined;
+    let offset = 0;
+    let loopWidth = 0;
+    let lastTime = 0;
+    let resumeAfter = 0;
+    let isInView = false;
+    let isHovering = false;
+    let isTouching = false;
+    let isPaused = false;
 
-    const getLoopWidth = () => track.scrollWidth / 3;
     const wrapOffset = () => {
-      const loopWidth = getLoopWidth();
-      if (loopWidth <= 0) return;
-      offset = ((offset % loopWidth) + loopWidth) % loopWidth;
+      if (loopWidth > 0) offset = ((offset % loopWidth) + loopWidth) % loopWidth;
+    };
+
+    const measureLoop = () => {
+      loopWidth = firstCopy.offsetLeft - firstSlide.offsetLeft;
+      wrapOffset();
     };
 
     const render = () => {
-      track.style.transform = `translateX(-${offset}px)`;
+      if (compactLayout.matches) windowEl.scrollLeft = offset;
+      else track.style.transform = `translateX(-${offset}px)`;
     };
 
     const step = (time: number) => {
+      animationFrame = undefined;
+      if (!isInView || reducedMotion.matches || document.hidden) return;
+
       const elapsed = time - lastTime;
       lastTime = time;
-
-      if (!isPaused) {
+      if (isPaused || isHovering || isTouching || time < resumeAfter || windowEl.matches(':focus-within')) {
+        if (compactLayout.matches) offset = windowEl.scrollLeft;
+      } else {
         offset += (elapsed / 1000) * speed;
         wrapOffset();
         render();
       }
+      animationFrame = requestAnimationFrame(step);
+    };
 
+    const startAnimation = () => {
+      if (animationFrame !== undefined || !isInView || reducedMotion.matches || document.hidden) return;
+      lastTime = performance.now();
       animationFrame = requestAnimationFrame(step);
     };
 
     const updatePlayback = () => {
       playback.hidden = !compactLayout.matches || reducedMotion.matches;
-      scheduleAutoAdvance();
-
-      if (usesNativeScroll()) {
-        if (animationFrame !== undefined) cancelAnimationFrame(animationFrame);
-        animationFrame = undefined;
-        track.style.removeProperty('transform');
-        return;
-      }
-
-      if (animationFrame !== undefined) return;
-      windowEl.scrollTo({ left: 0, behavior: 'instant' });
-      lastTime = performance.now();
-      wrapOffset();
-      render();
-      animationFrame = requestAnimationFrame(step);
+      if (reducedMotion.matches || compactLayout.matches) track.style.removeProperty('transform');
+      if (!compactLayout.matches && !reducedMotion.matches) windowEl.scrollLeft = 0;
+      measureLoop();
+      startAnimation();
     };
 
     const move = (direction: 1 | -1) => {
       const distance = secondSlide.offsetLeft - firstSlide.offsetLeft;
-      if (usesNativeScroll()) {
+      if (reducedMotion.matches) {
         const left = windowEl.scrollLeft;
         const end = windowEl.scrollWidth - windowEl.clientWidth;
         const atEnd = direction === 1 && left >= end - 1;
@@ -1049,61 +1076,46 @@ const scrollingResearchSlides = researchSlides.length > 1
         return;
       }
 
+      if (compactLayout.matches) offset = windowEl.scrollLeft;
       offset += direction * distance;
       wrapOffset();
       render();
     };
 
-    const scheduleAutoAdvance = () => {
-      window.clearTimeout(autoAdvanceTimer);
-      if (playback.hidden || !isInView || isTouching || autoAdvancePaused || document.hidden || windowEl.matches(':focus-within')) return;
+    const motionObserver = new IntersectionObserver(([entry]) => {
+      isInView = entry.isIntersecting;
+      startAnimation();
+    });
+    motionObserver.observe(windowEl);
+    const resizeObserver = new ResizeObserver(measureLoop);
+    resizeObserver.observe(track);
 
-      autoAdvanceTimer = window.setTimeout(() => {
-        move(1);
-        scheduleAutoAdvance();
-      }, 5500);
-    };
-
-    const observer = new IntersectionObserver(([entry]) => {
-      isInView = entry.intersectionRatio >= 0.5;
-      scheduleAutoAdvance();
-    }, { threshold: 0.5 });
-    observer.observe(windowEl);
-
-    windowEl.addEventListener('scroll', scheduleAutoAdvance, { passive: true });
-    windowEl.addEventListener('touchstart', () => {
-      isTouching = true;
-      scheduleAutoAdvance();
-    }, { passive: true });
+    windowEl.addEventListener('touchstart', () => { isTouching = true; }, { passive: true });
     const finishTouch = () => {
       isTouching = false;
-      scheduleAutoAdvance();
+      resumeAfter = performance.now() + 250;
     };
     windowEl.addEventListener('touchend', finishTouch);
     windowEl.addEventListener('touchcancel', finishTouch);
-    windowEl.addEventListener('focusin', scheduleAutoAdvance);
-    windowEl.addEventListener('focusout', () => window.setTimeout(scheduleAutoAdvance, 0));
-    document.addEventListener('visibilitychange', scheduleAutoAdvance);
+    windowEl.addEventListener('scroll', () => {
+      const now = performance.now();
+      if (now < resumeAfter) resumeAfter = now + 250;
+    }, { passive: true });
+    document.addEventListener('visibilitychange', startAnimation);
     playback.addEventListener('click', () => {
-      autoAdvancePaused = !autoAdvancePaused;
-      playback.textContent = autoAdvancePaused ? 'Play' : 'Pause';
-      playback.setAttribute('aria-label', autoAdvancePaused ? 'Resume automatic scrolling' : 'Pause automatic scrolling');
-      scheduleAutoAdvance();
+      isPaused = !isPaused;
+      playback.textContent = isPaused ? 'Play' : 'Pause';
+      playback.setAttribute('aria-label', isPaused ? 'Resume automatic scrolling' : 'Pause automatic scrolling');
     });
 
-    carousel.addEventListener('mouseenter', () => { isPaused = true; });
-    carousel.addEventListener('mouseleave', () => { isPaused = false; });
-    carousel.addEventListener('focusin', () => { isPaused = true; });
-    carousel.addEventListener('focusout', () => { isPaused = false; });
-    window.addEventListener('resize', () => {
-      if (!usesNativeScroll()) {
-        wrapOffset();
-        render();
-      }
+    carousel.addEventListener('pointerenter', (event) => {
+      if (event.pointerType === 'mouse') isHovering = true;
+    });
+    carousel.addEventListener('pointerleave', (event) => {
+      if (event.pointerType === 'mouse') isHovering = false;
     });
     compactLayout.addEventListener('change', updatePlayback);
     reducedMotion.addEventListener('change', updatePlayback);
-
     prev.addEventListener('click', () => move(-1));
     next.addEventListener('click', () => move(1));
 
