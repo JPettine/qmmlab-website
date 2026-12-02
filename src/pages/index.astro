@@ -136,6 +136,9 @@ const researchSlides = (snapshotImages.length > 0 ? snapshotImages : snapshotPla
     randomKey: Math.random(),
   }))
   .sort((a, b) => a.randomKey - b.randomKey);
+const scrollingResearchSlides = researchSlides.length > 1
+  ? [...researchSlides, ...researchSlides, ...researchSlides]
+  : researchSlides;
 
 ---
 
@@ -197,15 +200,17 @@ const researchSlides = (snapshotImages.length > 0 ? snapshotImages : snapshotPla
     researchSlides.length > 0 && (
       <section class="research-carousel" aria-labelledby="carousel-title">
         <div class="section-heading">
-          <p class="eyebrow">Research snapshots</p>
+          <p class="eyebrow" id="carousel-title">Research snapshots</p>
         </div>
 
         <div class="research-carousel-shell" data-research-carousel>
-          <button class="research-carousel-arrow research-carousel-arrow-left" type="button" aria-label="Previous research snapshot" data-research-carousel-prev><span aria-hidden="true">‹</span></button>
+          {researchSlides.length > 1 && (
+            <button class="research-carousel-arrow research-carousel-arrow-left" type="button" aria-label="Previous research snapshot" data-research-carousel-prev><span aria-hidden="true">‹</span></button>
+          )}
           <div class="carousel-window" aria-label="Scrolling research snapshots">
             <div class="carousel-track">
-            {[...researchSlides, ...researchSlides, ...researchSlides].map((slide) => (
-              <a class="research-slide" href={slide.href}>
+            {scrollingResearchSlides.map((slide, index) => (
+              <a class="research-slide" href={slide.href} data-loop-copy={index >= researchSlides.length ? '' : undefined}>
                 {slide.image ? (
                   <img class="snapshot-image" src={slide.image} alt={slide.title} loading="lazy" />
                 ) : (
@@ -219,7 +224,9 @@ const researchSlides = (snapshotImages.length > 0 ? snapshotImages : snapshotPla
             ))}
             </div>
           </div>
-          <button class="research-carousel-arrow research-carousel-arrow-right" type="button" aria-label="Next research snapshot" data-research-carousel-next><span aria-hidden="true">›</span></button>
+          {researchSlides.length > 1 && (
+            <button class="research-carousel-arrow research-carousel-arrow-right" type="button" aria-label="Next research snapshot" data-research-carousel-next><span aria-hidden="true">›</span></button>
+          )}
         </div>
       </section>
     )
@@ -484,7 +491,6 @@ const researchSlides = (snapshotImages.length > 0 ? snapshotImages : snapshotPla
 
   .carousel-window {
     overflow: hidden;
-    scroll-behavior: smooth;
     border: 1px solid var(--line);
     border-radius: 15px;
     background: linear-gradient(180deg, #ffffff, #fffafa);
@@ -749,9 +755,36 @@ const researchSlides = (snapshotImages.length > 0 ? snapshotImages : snapshotPla
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
+  @media (max-width: 760px), (hover: none), (prefers-reduced-motion: reduce) {
+    .research-carousel-shell {
+      --snapshot-spacing: 1rem;
+    }
+
     .carousel-window {
       overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: var(--snapshot-spacing);
+    }
+
+    .carousel-track {
+      width: 100%;
+      gap: var(--snapshot-spacing);
+      padding: var(--snapshot-spacing);
+    }
+
+    .carousel-track::after {
+      content: '';
+    }
+
+    .research-slide {
+      flex: 0 0 min(74vw, 360px);
+      min-width: 0;
+      margin: 0;
+      scroll-snap-align: start;
+    }
+
+    .research-slide[data-loop-copy] {
+      display: none;
     }
   }
 
@@ -793,8 +826,59 @@ const researchSlides = (snapshotImages.length > 0 ? snapshotImages : snapshotPla
   }
 
   @media (max-width: 760px), (hover: none) {
+    .research-carousel-shell {
+      --snapshot-spacing: 0.65rem;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.5rem;
+    }
+
+    .carousel-window {
+      grid-area: 1 / 1 / 2 / -1;
+    }
+
+    .research-slide {
+      flex-basis: 100%;
+      width: auto;
+      min-height: 0;
+      grid-template-rows: auto 1fr;
+      gap: 0.65rem;
+      padding: 0.75rem;
+    }
+
+    .snapshot-image,
+    .snapshot-placeholder {
+      height: clamp(7rem, 34vw, 10rem);
+    }
+
+    .research-slide h3 {
+      font-size: 1rem;
+    }
+
+    .research-slide p {
+      font-size: 0.9375rem;
+    }
+
     .research-carousel-arrow {
+      position: static;
+      grid-row: 2;
       opacity: 1;
+      transform: none;
+    }
+
+    .research-carousel-arrow-left {
+      grid-column: 1;
+      justify-self: end;
+    }
+
+    .research-carousel-arrow-right {
+      grid-column: 2;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .carousel-window {
+      scroll-behavior: smooth;
     }
   }
 
@@ -848,8 +932,11 @@ const researchSlides = (snapshotImages.length > 0 ? snapshotImages : snapshotPla
     const prev = carousel.querySelector<HTMLButtonElement>('[data-research-carousel-prev]');
     const next = carousel.querySelector<HTMLButtonElement>('[data-research-carousel-next]');
 
-    if (!windowEl || !track || !prev || !next) return;
+    const [firstSlide, secondSlide] = track?.querySelectorAll<HTMLElement>('.research-slide:not([data-loop-copy])') ?? [];
+    if (!windowEl || !track || !prev || !next || !firstSlide || !secondSlide) return;
 
+    const manualMode = window.matchMedia('(max-width: 760px), (hover: none), (prefers-reduced-motion: reduce)');
+    let animationFrame: number | undefined;
     let offset = 0;
     let lastTime = performance.now();
     let isPaused = false;
@@ -870,19 +957,42 @@ const researchSlides = (snapshotImages.length > 0 ? snapshotImages : snapshotPla
       const elapsed = time - lastTime;
       lastTime = time;
 
-      if (!isPaused && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (!isPaused) {
         offset += (elapsed / 1000) * speed;
         wrapOffset();
         render();
       }
 
-      requestAnimationFrame(step);
+      animationFrame = requestAnimationFrame(step);
+    };
+
+    const updatePlayback = () => {
+      if (manualMode.matches) {
+        if (animationFrame !== undefined) cancelAnimationFrame(animationFrame);
+        animationFrame = undefined;
+        track.style.removeProperty('transform');
+        return;
+      }
+
+      windowEl.scrollTo({ left: 0, behavior: 'instant' });
+      lastTime = performance.now();
+      wrapOffset();
+      render();
+      animationFrame = requestAnimationFrame(step);
     };
 
     const move = (direction: 1 | -1) => {
-      const slide = track.querySelector<HTMLElement>('.research-slide');
-      const slideWidth = slide ? slide.offsetWidth + 16 : Math.min(380, windowEl.clientWidth * 0.8);
-      offset += direction * slideWidth;
+      const distance = secondSlide.offsetLeft - firstSlide.offsetLeft;
+      if (manualMode.matches) {
+        const left = windowEl.scrollLeft;
+        const end = windowEl.scrollWidth - windowEl.clientWidth;
+        const atEnd = direction === 1 && left >= end - 1;
+        const atStart = direction === -1 && left <= 1;
+        windowEl.scrollTo({ left: atEnd ? 0 : atStart ? end : left + direction * distance });
+        return;
+      }
+
+      offset += direction * distance;
       wrapOffset();
       render();
     };
@@ -891,11 +1001,17 @@ const researchSlides = (snapshotImages.length > 0 ? snapshotImages : snapshotPla
     carousel.addEventListener('mouseleave', () => { isPaused = false; });
     carousel.addEventListener('focusin', () => { isPaused = true; });
     carousel.addEventListener('focusout', () => { isPaused = false; });
-    window.addEventListener('resize', () => { wrapOffset(); render(); });
+    window.addEventListener('resize', () => {
+      if (!manualMode.matches) {
+        wrapOffset();
+        render();
+      }
+    });
+    manualMode.addEventListener('change', updatePlayback);
 
     prev.addEventListener('click', () => move(-1));
     next.addEventListener('click', () => move(1));
 
-    requestAnimationFrame(step);
+    updatePlayback();
   });
 </script>
