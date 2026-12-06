@@ -5,4 +5,4 @@ Photocurrents driven in materials by femtosecond-scale ultrafast light pulses of
 Image: Azimuthal (left) and radial (right) electric field modes that yield magnetic and electric Néel-type skyrmions, respectively. The full 3D toroidal structure of the tunable topological light pulses is revealed by (hyperspectral) imaging of the terahertz waveform in space and time.
 
 
-Home snippet: Vectorial light-matter responses emit light modes with nontrivial topology, including toroidal "flying doughnuts".
+Home snippet: Vectorial light-matter responses emit light modes with nontrivial topology, including toroidal "flying doughnuts"
