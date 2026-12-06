@@ -7,4 +7,4 @@ In the QMM Lab, we are pursuing several directions to overcome this crucial scal
 Image: Atomic force micrograph of silicon dioxide nanopillar array, with feature sizes down to 5 nm (a mere ~10 SiO$_2$ unit cells across) and likely smaller, limited by the probing tip resolution.
 
 
-Home snippet: Lithographic patterning of materials and metasurfaces with < 10 nm feature sizes.
+Home snippet: Lithographic patterning of materials and metasurfaces with < 10 nm feature sizes
