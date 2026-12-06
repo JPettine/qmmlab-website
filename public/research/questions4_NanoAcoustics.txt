@@ -5,4 +5,4 @@ We are developing methods to nanostructure thin quantum materials, including fil
 Image: Illustration of a nano-triangular acoustic mode distorting an underlying square lattice with transient directionality oscillating on hundreds-of-picosecond timescales (top). The local directionality is further controlled by the structure orientation (bottom).
 
 
-Home snippet: Dynamically tuning atomic lattice symmetry via acoustic vibrational modes of the nanoscale structure.
+Home snippet: Dynamically tuning atomic lattice symmetry via acoustic vibrational modes of the nanoscale structure
