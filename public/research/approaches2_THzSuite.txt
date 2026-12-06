@@ -2,4 +2,4 @@ THz spectroscopy suite
 
 Upcoming capability combining optical and terahertz pump and probe light to study low-energy (few-meV) collective excitations and correlation gaps. Check in again soon!
 
-Home snippet: Versatile spectroscopy suite for probing the low-energy electrodynamics of quantum materials.
+Home snippet: Spectroscopy suite for probing the low-energy electrodynamics of quantum materials - coming soon!
