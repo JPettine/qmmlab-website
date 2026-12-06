@@ -9,4 +9,4 @@ Continuum model calculations reveal highly modified electronic structure for hex
 Image: Continuum tight-binding calculations of graphene strained on nanotriangular pillars (ideal and real height profiles shown), yielding flat and topological minibands.
 
 
-Home snippet: High-precision superlattice engineering on the scale of electron coherence, toward designer correlated and topological phases.
+Home snippet: High-precision superlattice engineering on the scale of electron coherence, toward designer correlated and topological phases
