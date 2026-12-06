@@ -7,4 +7,4 @@ A conventional cavity formed by two mirrors allows energy to build up as photons
 Image: Split-ring terahertz resonator array, with few-hundred-nanometer gaps that serve as the highly field-enhanced cavity region.
 
 
-Home snippet: Quantum materials dressed by cavity-amplified optical and terahertz light exhibit new transient properties and phases.
+Home snippet: Quantum materials dressed by cavity-amplified optical and terahertz light exhibit new transient properties and phases
