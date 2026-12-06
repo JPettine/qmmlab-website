@@ -9,4 +9,4 @@ Recently, we have demonstrated that symmetry-engineered nanocurrents can be used
 Image: Triangular nanostructures yielding current flow that can be driven in any direction, simply by rotating the linear polarization of the incident optical excitation laser. Results shown for gold nanotriangles (800 nm resonance) and tri-petal structures (1550 nm resonance) on graphene, serving as the basis for much broader applications in a variety of material platforms.
 
 
-Home snippet: Symmetry-broken metasurfaces define local the directionality of local ultrafast responses.
+Home snippet: Symmetry-broken metasurfaces define local the directionality of local ultrafast responses
